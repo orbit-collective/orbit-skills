@@ -39,17 +39,19 @@ The user will name a feature, subsystem, or extensibility point (e.g. "document 
 
 5. **Translate everything from step 3–4 into `documentation/pl/<category>/`**, at the same filenames. Translate prose/headings only; leave every code fence, path, and identifier untouched. Read an existing pl/ file (e.g. `documentation/pl/integrations/01-add-a-new-integration.md`) first to match register and terminology (e.g. "przećwiczony przykład" for "worked example", "Krok N —" for "Step N —").
 
-6. **Update the top-level structure diagrams** in `documentation/en/README.md` and `documentation/pl/README.md` only if a new category folder was created.
+6. **Update the top-level structure diagrams** in `documentation/en/README.md` and `documentation/pl/README.md`: a new category folder goes into all four places, and a new guide file in an existing category goes under its category in the trees (see rule 8).
 
 7. **Verify internal links resolve** — relative links between the new README and its guides, and from the top-level READMEs if touched. A quick check for the folders you changed (prints nothing when every relative link target exists):
 
    ```bash
-   for f in documentation/en/<category>/*.md documentation/pl/<category>/*.md; do
-     grep -o '](\.[^)#]*' "$f" | sed 's/](//' | while read -r l; do
+   for f in documentation/en/<category>/*.md documentation/pl/<category>/*.md documentation/en/README.md documentation/pl/README.md; do
+     grep -oE '\]\([^)#[:space:]]+' "$f" | sed 's/^](//' | grep -vE '^(https?:|mailto:)' | while read -r l; do
        [ -e "$(dirname "$f")/$l" ] || echo "broken: $f -> $l"
      done
    done
    ```
+
+   It checks every relative target, with or without a leading dot, and includes the two top-level READMEs because rule 8 may have changed them.
 
    Also check that the English and Polish folders list the same file names (`diff <(ls documentation/en/<category>) <(ls documentation/pl/<category>)`).
 
