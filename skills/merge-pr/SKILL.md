@@ -28,7 +28,13 @@ Establish, and stop if any answer is wrong:
 - `state` is `OPEN`, `isDraft` is false, and `baseRefName` is the branch the user expects (`master` in the Orbit app, `main` in orbit-skills).
 - `mergeable` is `MERGEABLE`. `CONFLICTING` means the branch needs a rebase; `UNKNOWN` means GitHub has not computed it yet, so wait a few seconds and read again.
 - `mergeStateStatus` is `CLEAN` (or `HAS_HOOKS`/`UNSTABLE` only when every required check is green). `BEHIND` means the branch is not up to date with the base and the base requires it; `BLOCKED` means a required check or review is missing; `DIRTY` means conflicts.
-- `reviewDecision` is not `CHANGES_REQUESTED`. Read unresolved review threads (`gh pr view <n> --comments`); a requested change the author has not addressed is a reason to stop.
+- `reviewDecision` is not `CHANGES_REQUESTED`, and no review thread is still unresolved. `reviewDecision` says nothing about inline threads, and `gh pr view --comments` does not show whether a thread is resolved, so ask the API:
+
+  ```bash
+  gh api graphql -f query='query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved isOutdated comments(first:1){nodes{path body author{login}}}}}}}}' -f owner=<owner> -f repo=<repo> -F n=<n> --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not)'
+  ```
+
+  An unresolved thread that asks for a change and has not been addressed is a reason to stop and report it (bot reviewers such as CodeRabbit and Greptile leave real findings there). An outdated thread that the later commits already fixed is fine; say so.
 
 ## Step 2: judge the checks against the head commit
 
@@ -54,13 +60,15 @@ If the repository allows several and the history does not settle it, prefer reba
 
 ## Step 4: merge
 
+Pin the merge to the commit you inspected, so a push that lands between your check and the merge cannot slip in unchecked (the merge is refused if the head changed; then go back to Step 2):
+
 ```bash
-gh pr merge <n> --rebase --delete-branch
+gh pr merge <n> --rebase --match-head-commit <headRefOid>
 # or
-gh pr merge <n> --squash --delete-branch --subject '<conventional title>' --body '<short body>'
+gh pr merge <n> --squash --match-head-commit <headRefOid> --subject '<conventional title>' --body '<short body>'
 ```
 
-Drop `--delete-branch` when the repository already deletes merged branches (`deleteBranchOnMerge` is true) or the user wants to keep it. Never add `--admin`. If the command is refused, read the message, do not retry with a weaker rule, and report it.
+Do not pass `--delete-branch`: it deletes the local branch as well as the remote one, which is the user's checkout. If the repository deletes merged branches by itself (`deleteBranchOnMerge` is true) there is nothing to do; otherwise delete only the remote branch, and only when the user wants it (`git push origin --delete <branch>`). Never add `--admin`. If the command is refused, read the message, do not retry with a weaker rule, and report it.
 
 ## Step 5: confirm
 
@@ -72,7 +80,7 @@ git log --oneline -5 origin/<base>
 
 Check that `state` is `MERGED`, that the expected commits are on the base branch, and that the remote branch is gone if it should be. Then look at what the merge set in motion: a push to the base runs CI and, in repositories using release-please, opens or updates a release PR for `feat` and `fix` commits. Report them; do not merge the release PR unless asked.
 
-Leave the user's local checkout alone. Offer the follow-up (`git switch <base> && git pull --ff-only`, deleting the local branch) instead of doing it.
+Leave the user's local checkout and local branches alone. Offer the follow-up (`git switch <base> && git pull --ff-only`, deleting the local branch) instead of doing it.
 
 ## Final report
 
