@@ -31,9 +31,10 @@ Establish, and stop if any answer is wrong:
 - `reviewDecision` is not `CHANGES_REQUESTED`, and no review thread is still unresolved. `reviewDecision` says nothing about inline threads, and `gh pr view --comments` does not show whether a thread is resolved, so ask the API:
 
   ```bash
-  gh api graphql -f query='query($owner:String!,$repo:String!,$n:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved isOutdated comments(first:1){nodes{path body author{login}}}}}}}}' -f owner=<owner> -f repo=<repo> -F n=<n> --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not)'
+  gh api graphql --paginate -f query='query($owner:String!,$repo:String!,$n:Int!,$endCursor:String){repository(owner:$owner,name:$repo){pullRequest(number:$n){reviewThreads(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{isResolved isOutdated comments(first:1){nodes{path body author{login}}}}}}}}' -f owner=<owner> -f repo=<repo> -F n=<n> --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not)'
   ```
 
+  `--paginate` follows `pageInfo` through every page (a variable named `$endCursor` is what it fills in); a query that reads only the first 100 threads can miss a later one that still asks for a change. No output means no unresolved thread.
   An unresolved thread that asks for a change and has not been addressed is a reason to stop and report it (bot reviewers such as CodeRabbit and Greptile leave real findings there). An outdated thread that the later commits already fixed is fine; say so.
 
 ## Step 2: judge the checks against the head commit
