@@ -78,7 +78,7 @@ const declaredSkills: readonly DeclaredSkill[] = [
     {
         id: "fix-ci",
         name: "Fix CI",
-        description: "Diagnose and fix a failing Orbit CI run (type check, lint, Vitest with coverage, build, Pest with coverage) by reading the real logs, reproducing the failing job locally in Docker, and fixing the root cause. Use for /fix-ci and whenever the user says CI, a check, or a GitHub Actions job is red.",
+        description: "Diagnose and fix a failing Orbit CI run (type check, lint and formatting, Vitest with coverage, build, Storybook, Pest with coverage) by reading the real logs, reproducing the failing job locally in Docker, and fixing the root cause. Use for /fix-ci and whenever the user says CI, a check, or a GitHub Actions job is red.",
         usage: "Use it to diagnose a failing Orbit CI run from its logs, reproduce the failing job in Docker, and fix the root cause without weakening checks.",
         supportedAgents: ["codex", "claude-code"],
     },
