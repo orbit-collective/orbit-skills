@@ -110,6 +110,13 @@ const declaredSkills: readonly DeclaredSkill[] = [
         usage: "Use it to audit or fix an Orbit page or component across viewport widths, zoom, and touch, with a report of what was actually checked.",
         supportedAgents: ["codex", "claude-code"],
     },
+    {
+        id: "add-component",
+        name: "Add Component",
+        description: "Add a new React component, hook or util to the Orbit frontend the way the codebase expects (atomic design folder, translations in both languages, colocated Vitest test and Storybook story, icon registry, shared motion and focus tokens). Use for /add-component and whenever the user asks to build a new UI component, widget, panel or hook.",
+        usage: "Use it to build a new Orbit component, hook or util with its translations, test and story, so nothing the codebase expects is missing.",
+        supportedAgents: ["codex", "claude-code"],
+    },
 ];
 
 export function getSkillDirectoryUrl(skillId: string): URL {

@@ -98,6 +98,7 @@ test("install and update without a selection resolve to every available skill", 
         "create-pr",
         "commit",
         "responsive-check",
+        "add-component",
     ];
     assert.deepEqual(install.map((skill) => skill.id), allSkillIds);
     assert.deepEqual(update.map((skill) => skill.id), allSkillIds);
