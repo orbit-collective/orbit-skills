@@ -34,15 +34,17 @@ Orbit runs on SQLite by default (`database/database.sqlite`), and the same migra
 
 Pest feature tests use `RefreshDatabase`, so the whole migration chain already runs on in-memory SQLite for every test; a failing migration fails the suite. Add targeted tests for what the migration does to data:
 
-- **up on existing rows:** create the rows the way the old code did (`DB::table(...)->insert`, since the factory may already target the new schema), run the migration's `up()` with `(require database_path('migrations/<file>.php'))->up()` and assert the values;
-- **down:** run `->down()` and assert the old shape comes back (see `tests/Feature/CreateIssueLabelTableMigrationTest.php` and `RenameLucideAlertIconsMigrationTest.php`);
-- **idempotency** for permission and data migrations: run `up()` twice and assert nothing duplicates.
+`RefreshDatabase` has already run the migration by the time your test starts, so the new objects exist. That decides how each kind is tested:
+
+- **schema (table, column, index):** do not call `up()` again, it would fail on the object that already exists. Assert the resulting structure with `Schema::hasTable()`, `Schema::hasColumn()` and `Schema::getIndexes()`. To prove the backfill or the rollback, call `down()` first so the old shape is back, insert rows the way the old code wrote them (`DB::table(...)->insert`, since the factory may already target the new schema), then call `up()` and assert the values. Load the file with `(require database_path('migrations/<file>.php'))`;
+- **data migrations:** the rows you insert in the test are newer than the migration, so run `->up()` on them directly and assert the rewritten values, then `->down()` and assert the old values (see `tests/Feature/CreateIssueLabelTableMigrationTest.php` and `RenameLucideAlertIconsMigrationTest.php`);
+- **idempotency** for permission and data migrations: run `up()` twice and assert nothing duplicates. This is required of those kinds only; a schema migration is not expected to run twice.
 
 Update factories and existing tests the schema change breaks. Run the new tests and then the whole backend suite (`php artisan test` or `make test`); a migration can break a test that has nothing to do with it.
 
 ## Run it safely
 
-- To try the migration on a real-looking database without touching the user's, point Laravel at a copy: `cp database/database.sqlite /tmp/orbit-try.sqlite` (put it in your scratch directory), run `DB_DATABASE=/tmp/orbit-try.sqlite php artisan migrate` (or `docker compose exec -e DB_DATABASE=... app ...` with a path the container can see), and confirm which database Laravel used (`php artisan db:show`) before and after. `php artisan migrate --pretend` prints the SQL without running it.
+- To try the migration on a real-looking database without touching the user's, point Laravel at a consistent copy. Do not `cp` the file: the app may be writing to it and committed data can still sit in the write-ahead log, so the copy can be corrupt or stale. Use SQLite's own backup: `sqlite3 database/database.sqlite ".backup '<scratch dir>/orbit-try.sqlite'"` (or `VACUUM INTO`, or start from a snapshot that `make backup-now` wrote to `./backup`). Then run `DB_DATABASE=<scratch dir>/orbit-try.sqlite php artisan migrate` (or `docker compose exec -e DB_DATABASE=... app ...` with a path the container can see), and confirm which database Laravel used (`php artisan db:show`) before and after. `php artisan migrate --pretend` prints the SQL without running it.
 - Before anything is applied to the real database, take a snapshot: `make backup-now` writes a consistent, integrity-checked copy into `./backup`. Restoring means stopping the stack and copying a snapshot over `database/database.sqlite`; never `migrate:fresh`.
 - Applying it to the real database (`make migrate`) is the user's call. Say what it will change first.
 
