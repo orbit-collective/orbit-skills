@@ -23,6 +23,8 @@ Add exactly one entry to `declaredSkills` in `src/skills/catalog.ts` with:
 
 Resources are discovered from the source directory after validation, so they are shown consistently by `orbit-skills info <id>` and future structured consumers.
 
+Then add the ID, in catalog order, to the expected list in `test/management.test.js` (the test "install and update without a selection resolve to every available skill" asserts the whole catalog and fails until you do).
+
 ## 4. Verify both agent formats
 
 Codex and Claude Code both require a `SKILL.md` file with YAML frontmatter and allow supporting files in the skill directory. This package installs only to the personal scope: `~/.agents/skills/<id>` for Codex and `~/.claude/skills/<id>` for Claude Code.
