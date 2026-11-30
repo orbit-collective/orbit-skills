@@ -117,6 +117,13 @@ const declaredSkills: readonly DeclaredSkill[] = [
         usage: "Use it to build a new Orbit component, hook or util with its translations, test and story, so nothing the codebase expects is missing.",
         supportedAgents: ["codex", "claude-code"],
     },
+    {
+        id: "add-translations",
+        name: "Add Translations",
+        description: "Add, fix or audit Orbit UI translations (English and Polish language files, keys, placeholders, plurals), including finding hardcoded or untranslated texts and missing permission or catalog labels. Use for /add-translations and whenever the user reports English text in the Polish UI, asks to translate something, or wants a text moved into the language files.",
+        usage: "Use it to give new Orbit UI its English and Polish texts, fix a text that shows in the wrong language, or audit a scope for hardcoded strings.",
+        supportedAgents: ["codex", "claude-code"],
+    },
 ];
 
 export function getSkillDirectoryUrl(skillId: string): URL {
