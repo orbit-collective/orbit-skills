@@ -9,12 +9,12 @@ Assess the specified changes in the Orbit repository (Laravel + Inertia.js + Rea
 
 ## Boundaries
 
-- Work in review mode: do not edit code, tests, configuration, or documentation. Do not run auto-fixers or formatters that write files — in particular `npm run lint` (it runs Oxlint with `--fix`) and `vendor/bin/pint` without `--test`. Use `npx oxlint resources/js` and `vendor/bin/pint --test` instead.
+- Work in review mode: do not edit code, tests, configuration, or documentation. Do not run auto-fixers or formatters that write files — in particular `npm run lint` (it runs Oxlint with `--fix`), `npm run format`, `npm run knip:fix`, `npm run cleanup` and `vendor/bin/pint` without `--test`. Use `npx oxlint resources/js`, `npx oxfmt --check <files>` and `vendor/bin/pint --test` instead.
 - Do not commit, push, merge, check out, or run any other operation that changes branch state.
 - Do not post comments, approvals, or change requests to a remote PR unless the user explicitly asked you to publish the review.
 - You may run relevant existing checks as long as they do not modify tracked files or user data. Do not run `php artisan migrate`, `migrate:fresh`, `make fresh`, `make clean`, or anything that touches `database/database.sqlite` or real external services (GitHub, Jira, Discord webhooks, Orbit Relay).
 - Do not fix the problems you find. Hand findings off to a separate task, e.g. the `fix-review` skill.
-- Follow `CLAUDE.md` and `.github/copilot-instructions.md`; judge the code against its real contracts and the project's conventions.
+- Follow `CLAUDE.md` and `.github/copilot-instructions.md`; judge the code against its real contracts and the project's conventions. `CLAUDE.md` is long and changes often: re-read its Conventions section for every review instead of relying on the summary below.
 
 ## Establish the comparison range
 
@@ -42,17 +42,42 @@ Assess the specified changes in the Orbit repository (Laravel + Inertia.js + Rea
 - **Backend architecture:** query logic belongs in Repositories, orchestration and side effects (e.g. `ActivityLogService` writes, events) in Services, validation/HTTP in Controllers and Form Requests. Flag a violation only when it has a concrete consequence (missed side effect, duplicated logic that already diverges, untested path).
 - **Backend:** validation, authorization via Policies (`$this->authorize(...)`) and the `App\Enums\Permissions\Permission` enum, project scoping (a user must not reach another project's issues, labels, members, or integrations), transactions, idempotency, redirect/response shape, and HTTP status codes.
 - **Security:** IDOR across projects, injection, XSS (e.g. rendered markdown), secret exposure, mass assignment (`$fillable`/`$guarded`), and webhook/relay signature verification when the change touches those mechanisms. Never quote the values of any secrets you find.
-- **Database:** data loss, constraints, migrations that work with existing rows (including SQLite limitations on altering columns), indexes, and N+1 queries in a realistic usage scenario. Remember `Issue.labels` is a JSON array validated per project against real `labels` rows.
-- **Frontend:** accessibility of important actions, keyboard use (including conflicts with `ShortcutContext` shortcuts), forms, error/loading states, both themes (`data-theme` dark/light via CSS variables), responsiveness, and atomic-design placement (Atoms/Molecules/Organisms). Do not present a visual assessment as verified without actually viewing the UI.
+- **Database:** data loss, constraints, migrations that work with existing rows (including SQLite limitations on altering columns), a real `down()`, indexes, and N+1 queries in a realistic usage scenario. Issue labels are the `issue_label` pivot, not JSON (see the invariants below).
+- **Frontend:** accessibility of important actions, keyboard use (including conflicts with shortcuts registered as commands through `useCommands()` and the `mod+k` command palette), forms, error/loading states, both themes (dark and light via CSS variables, `ThemeContext`), responsiveness, and atomic-design placement (Atoms/Molecules/Organisms). Do not present a visual assessment as verified without actually viewing the UI.
 - **Performance:** concrete extra requests, queries, blocking operations, or cost that grows with data size. Do not propose speculative optimizations.
 - **Maintainability:** report complexity only when it has a concrete consequence for correctness or for compliance with required project rules (e.g. a genuinely new extensibility point shipped without the en/pl guide that `CLAUDE.md` requires). Skip personal style preferences.
+
+## Orbit invariants worth checking
+
+These are the conventions whose violation produces the most expensive bugs here. They are a subset of the Conventions section of `CLAUDE.md`, which wins if the two differ. Check only the ones the diff can plausibly break, and report a violation with its concrete consequence.
+
+Backend:
+
+- **Issue identity is two-part.** `issues.id` is the global key for routes, relations, `<!-- orbit-issue:ID -->` markers and `#[title](id)` tokens; `issues.number` is the project-scoped `#12` users see. Links and lookups use `id`, text shown to people uses `number`. Mixing them links to the wrong issue as soon as two projects exist.
+- **Status is the workflow status.** `issues.workflow_status_id` is the only status (the old `issues.status` column and `IssueStatus` enum are gone). Coarse buckets (board columns, filters, counters, automations, imports) go through the status category (`WorkflowStatusCategory`, `IssueTypeService::statusForCategory()`, `issueCategory()` on the frontend), never through a status name.
+- **Priorities are a per-project scale.** No hardcoded low/medium/high. Writers pass names through `Issue::setPriorityAttribute()`, filters and saved filters take priority ids, and a rename or delete goes through `PriorityService` so the text copies of the name are rewritten.
+- **Labels are a pivot.** `Issue::labels()` / `issue_label`; writers pass label names, listing queries must eager-load `labels`, and the labels filter takes ids.
+- **Access comes only from roles.** Authorise through `Project::hasPermission($user, Permission::X)`, read the tier with `Project::roleOf()`, and change a tier only through `RoleService::syncSystemRoleForMember()`. No tier lists in policies or controllers. A new permission is not granted to existing Owner/Admin roles automatically: it needs a migration or `permissions:grant-to-existing-roles`.
+- **Cache and queue (Redis).** Cached reads live in Services (or `Project::membershipOf()`), never in Repositories. Anything that changes project membership, a role or a role's permissions must call `CacheVersion::bump(CacheVersion::MEMBERSHIP)`. A write that bypasses model events (`Issue::query()->update()`, raw SQL, pivots) must bump `CacheVersion::ISSUES` itself, and Eloquent objects must never be cached.
+- **Live updates ride on ids.** Broadcast payloads carry ids, not row contents; writes that bypass model events call `LiveUpdates` by hand; every notification write goes through `NotificationService`; new channels are authorised in `routes/channels.php`. A new live page also needs the polling fallback.
+- **Heavy Inertia props are lazy.** Props only some views need are closures or `Inertia::optional()`, and a page must not receive data for a view that is not open.
+- **No raw reads of the sessions table** (`DB::table('sessions')` is empty under Redis); use `UserRepository` / `SessionRegistry`.
+
+Frontend:
+
+- **Every visible text is a translation.** `t`/`tChoice` from `useLaravelReactI18n()` with keys in both `lang/en` and `lang/pl`; never a literal, never `t` at module scope, never matching server texts by their wording. Flag a missing Polish key and a string added only in English.
+- **Icons.** Never import from the `lucide-react` barrel as a value outside `utils/iconRegistry.ts`; a new icon name used by a component belongs in the registry.
+- **Colors and classes.** CSS variables (`bg-(--bg-color)`), `cn()` for merging, no hardcoded colors, no native tooltips where the shared tooltip look exists, no native `<input type="date">` where the `Calendar` overlay exists.
+- **Shortcuts** are `Command`s registered with `useCommands()`; `triggerShortcut()` is deprecated.
+- **New components ship their test and a `*.stories.tsx`**, and a genuinely new extensibility point ships its en and pl guide.
 
 ## Useful safe checks
 
 Pick only what is relevant to the change:
 
 - `npx tsc --noEmit`
-- `npx oxlint resources/js` (no `--fix`)
+- `npx oxlint resources/js` (no `--fix`) and `npx oxfmt --check <changed files>`
+- `npx vitest run resources/js/stories` when a component or its stories changed (renders every story)
 - `npx vitest run <path>` for affected frontend tests
 - `php artisan test --filter=<TestName>` for affected backend tests (Pest, in-memory SQLite — safe)
 - `vendor/bin/pint --test` on changed PHP files
