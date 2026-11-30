@@ -46,8 +46,9 @@ Work in priority order: P0, P1, P2, then P3.
 For each valid finding:
 
 1. **Reproduce first when practical.** Write a failing test that captures the reported trigger:
-   - Backend: a Pest test in the matching `tests/Feature/...Test.php` (Controller, Service, Repository, or Policy level, whichever layer owns the bug). Feature tests use `RefreshDatabase` on in-memory SQLite.
-   - Frontend: a colocated `*.test.tsx` with Testing Library, asserting behavior (what the user sees or can do), not CSS classes.
+   - Backend: a Pest test in the matching `tests/Feature/...Test.php` (Controller, Service, Repository, or Policy level, whichever layer owns the bug). Feature tests use `RefreshDatabase` on in-memory SQLite, put members on a project with `addProjectMember($project, $userId, 'admin')` from `tests/Pest.php` (never `attach(['role' => ...])`), and put an issue in a status category with the factory states `Issue::factory()->todo()/inProgress()/done()`. Permissions are seeded once for the whole test database, so a test must not assume an empty `permissions` table.
+   - Frontend: a colocated `*.test.tsx` with Testing Library, asserting behavior (what the user sees or can do), not CSS classes. Vitest answers `t()` from `lang/en/*.php`, so assertions use the English text. A class assertion is acceptable only when the class IS the fix and nothing observable exists in jsdom (for example `shrink-0` on a control that must not be squeezed, or `min-w-0 truncate` on a name that must not overflow): keep it to that one assertion and say why in the test name.
+   - A finding that is a missing or English-only text: add the key to both `lang/en` and `lang/pl` (`resources/js/tests/translations.test.ts` checks parity); a permission without a label needs entries in `resources/js/utils/permissions.ts` and `lang/*/util_permissions.php`.
    - Skip the test only for findings that cannot be expressed as behavior (a comment, a type-only fix, a doc path) and say so.
 2. **Apply the smallest fix in the right layer.** Query logic belongs in the Repository, orchestration and side effects (activity log, events, notifications) in the Service, validation and authorization in the Form Request / Controller / Policy. Frontend fixes reuse existing Atoms/Molecules, `cn()`, and CSS variables.
 3. **Run the targeted test** and confirm it now passes, plus the existing tests for that file:
@@ -62,8 +63,8 @@ Security findings (IDOR across projects, missing `authorize`, mass assignment, X
 After all fixes, run the checks that match what you touched:
 
 - `npx tsc --noEmit`
-- `npx oxlint resources/js` (bare, without `--fix`, like CI)
-- `npx vitest run` for affected areas, or `make test-js-coverage` if many components changed
+- `npx oxlint resources/js` (bare, without `--fix`, like CI) and `npx oxfmt --check <changed files>` (fix with `npx oxfmt <changed files>`, never over a whole directory)
+- `npx vitest run` for affected areas, or `make test-js-coverage` if many components changed; `npx vitest run resources/js/stories` (or `make test-stories`) when a component with stories changed
 - `php artisan test` for affected suites, or `make test-coverage` for broad backend changes (90% gate on `app/`)
 - `vendor/bin/pint --test` on changed PHP files
 
