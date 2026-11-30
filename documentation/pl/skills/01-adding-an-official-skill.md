@@ -23,6 +23,8 @@ Dodaj dokładnie jeden wpis do `declaredSkills` w `src/skills/catalog.ts`, podaj
 
 Zasoby są wykrywane w katalogu źródłowym po walidacji, dlatego `orbit-skills info <id>` i przyszli odbiorcy danych strukturalnych pokazują je spójnie.
 
+Następnie dodaj identyfikator, w kolejności katalogu, do oczekiwanej listy w `test/management.test.js` (test „install and update without a selection resolve to every available skill” sprawdza cały katalog i nie przejdzie, dopóki tego nie zrobisz).
+
 ## 4. Zweryfikuj format obu agentów
 
 Codex i Claude Code wymagają pliku `SKILL.md` z frontmatter YAML oraz pozwalają na pliki pomocnicze w katalogu skilla. Ta paczka instaluje wyłącznie w zakresie osobistym: `~/.agents/skills/<id>` dla Codexa i `~/.claude/skills/<id>` dla Claude Code.
