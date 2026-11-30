@@ -24,17 +24,29 @@ Check the specified Orbit interface (Inertia.js + React/TypeScript + Tailwind) a
 
 ## Orbit layout facts
 
-- Tailwind uses the **default breakpoints** (`sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536); `tailwind.config.js` does not override them.
+- Tailwind is v4 (configured in `resources/css/global.css`, there is no `tailwind.config.js`) and uses the **default breakpoints** (`sm` 640, `md` 768, `lg` 1024, `xl` 1280, `2xl` 1536); the `@theme` block does not override them. Container queries are available and used where a component's width depends on its panel rather than on the window (`@container` on the parent, `@md:` and friends on the children, as in `Pagination` and `PermissionGroupCard`): a modal, a settings panel and a dashboard widget can be narrow on a wide screen, so a viewport breakpoint alone cannot test them.
 - `md` (768px) is the main layout switch: below it the `Sidebar` becomes an off-canvas drawer (fixed, with an overlay and a hamburger button at the top left); from `md` up it sits in the layout.
 - Intentional horizontal scroll containers already exist: `IssueBoard` (board columns), `IssueTable` (resizable columns via `useTableResizing`), `FilterBar`, `PageHeader`, `Pagination`, `NotificationFilterTabs`, `ShortcutHelpModal`. Scrolling inside these is expected; page-level horizontal overflow is not.
-- Overlays: `Modal`/`ModalContext`, dropdowns positioned with `useFloatingDropdown`, `DatePickerOverlay`, `NotificationsPopup`, `MentionSuggestions`, `BulkActionBar`.
+- Overlays: `Modal`/`ModalContext`, dropdowns positioned with `useFloatingDropdown` (`Dropdown`), the `Calendar` date overlay (`DatePickerOverlay`, `DatePicker`), `CommandPalette`, `NotificationsPopup`, `MentionSuggestions`, `BulkActionBar`, `UserPreviewCard`.
 - Themes: dark and light via `data-theme` (`ThemeContext`), plus a user accent color (`AccentContext`).
-- Global keyboard shortcuts come from `ShortcutContext`; touch users have no equivalent, so every shortcut-only action needs a visible control.
+- Keyboard shortcuts are commands registered with `useCommands()` (app-wide ones in `hooks/useGlobalCommands.ts`) and opened through the `mod+k` command palette; touch users have no keyboard shortcut, so every action that is only reachable by a shortcut needs a visible control (a button can run a command with `useCommandPalette().runCommand('<id>')`).
+
+## Causes that keep coming back
+
+Look for these before anything exotic; each has produced a real defect here.
+
+- **Missing `min-w-0`.** A flex or grid child holding text or a control cannot shrink below its content, so the row overflows its panel. The chain from the text up to the scrolling or clipping ancestor needs `min-w-0`, plus `w-full` on a button that holds truncated text, plus `truncate` on the text.
+- **Fixed-size controls that shrink.** A switch, icon or badge next to a long label is squeezed unless it is `shrink-0`.
+- **`flex-wrap` headers.** Wrapping strands the right-hand group alone on a second line. Prefer two deliberate lines chosen by a container query.
+- **Baseline gaps.** An `inline-flex` child in a block parent (an avatar inside a ring wrapper) leaves descender space under it; the parent becomes taller than the child.
+- **Clipped overlays.** Tooltips and popups inside `overflow-x-auto`/`overflow-hidden` ancestors are cut at the edge of the scroller.
+- **Wrong height math.** A height animation that ignores the wrapper's own padding clips the bottom of the content.
+- **Unsignalled scrollers.** Intentional horizontal scrolling with no edge fade, arrows or snapping reads as a broken layout.
 
 ## Preparation
 
 1. Review the layout, shared components, breakpoints, and the states relevant to the target. Identify the main user path.
-2. If you have browser tools and the app is running (`composer dev` on :8000 or `make up`), look at the screen before changing anything and record a baseline for the problems you find. Use seeded data (`php artisan migrate:fresh --seed` only on a disposable database, never on the user's real `database/database.sqlite` without asking).
+2. If you have browser tools and the app is running (`composer dev` on :8000 or `make up`), look at the screen before changing anything and record a baseline for the problems you find. Use seeded data (`php artisan migrate:fresh --seed` and `make fresh` only on a disposable database, never on the user's real `database/database.sqlite`: they destroy its data, and the periodic snapshots in `backup/` are the only way back).
 3. If you cannot run or view the app, analyze the code instead. Separate suspected problems from confirmed ones and state explicitly that no visual check was done.
 
 ## Check matrix
@@ -70,7 +82,7 @@ For broader visual polish beyond responsiveness, use the `frontend-polish` skill
 
 ## Verification and report
 
-- Recheck the fixed scenarios and neighboring sizes. Review the diff and run `npx tsc --noEmit`, `npx oxlint resources/js`, and the relevant Vitest tests when interaction changes (or `make type-check`, `make test-js`).
+- Recheck the fixed scenarios and neighboring sizes. Review the diff and run `npx tsc --noEmit`, the bare `npx oxlint resources/js`, `npx oxfmt --check <changed files>`, and the relevant Vitest tests when interaction changes, plus `npx vitest run resources/js/stories` if a component with stories changed (or `make type-check`, `make test-js`, `make test-stories`).
 - Report each finding by page or component, size/state, symptom, impact, and cause. In fix mode, add the fix and the result of the recheck.
 - Give a table of the sizes and states actually checked with a result: OK, problem, or not checked. Never mark skipped checks as passed.
 - Separate browser measurements and observations from conclusions drawn from code. Include screenshots only if you actually took them.
