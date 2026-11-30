@@ -71,7 +71,7 @@ const declaredSkills: readonly DeclaredSkill[] = [
     {
         id: "extend-orbit",
         name: "Extend Orbit",
-        description: "Extend Orbit by following its own step-by-step guides in documentation/en/ (permissions, notifications, integrations, automation, issue types, shortcuts, settings tabs, theme colors and more), so new code matches the established pattern and nothing in the checklist is missed. Use for /extend-orbit and whenever the user asks to add a new instance of an existing Orbit concept, such as a permission, notification type, integration, alert type, shortcut, or settings tab.",
+        description: "Extend Orbit by following its own step-by-step guides in documentation/en/ (permissions, notifications, integrations, automation, issue types, command palette commands, dashboard widgets, settings tabs, theme colors and more), so new code matches the established pattern and nothing in the checklist is missed. Use for /extend-orbit and whenever the user asks to add a new instance of an existing Orbit concept, such as a permission, notification type, integration, alert type, command or shortcut, dashboard widget, or settings tab.",
         usage: "Use it to add a new instance of an existing Orbit extensibility point by following the matching guide in documentation/en/.",
         supportedAgents: ["codex", "claude-code"],
     },
