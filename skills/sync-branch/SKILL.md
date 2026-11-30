@@ -40,13 +40,15 @@ git merge-base HEAD origin/master
 
 ## Step 2: protect uncommitted work
 
-If `git status --short` is not empty, stash everything, untracked files included, with a label, and remember to restore it:
+If `git status --short` is not empty, stash everything, untracked files included, with a unique label, and record that this run created a stash. The user may already have stashes of their own; you restore only the one you made, never "the latest".
 
 ```bash
-git stash push -u -m "sync-branch: <branch> $(date +%F)"
+git stash list                                   # note what is already there
+git stash push -u -m "sync-branch: <branch> $(date +%F-%H%M%S)"
+git stash list | head -1                         # the entry you just made; remember it by its message
 ```
 
-Do not rebase with a dirty tree and do not commit the user's work on their behalf to get it out of the way. If the stash itself fails, stop and report.
+If the tree was clean, nothing is stashed and Step 4 is skipped entirely. Do not rebase with a dirty tree and do not commit the user's work on their behalf to get it out of the way. If the stash itself fails, stop and report.
 
 ## Step 3: rebase
 
@@ -67,11 +69,13 @@ After the rebase, confirm nothing went missing: `git log --oneline origin/master
 
 ## Step 4: restore the stash
 
+Only if Step 2 created a stash. Find your entry by its message (`git stash list`), then apply that exact entry and keep what was staged:
+
 ```bash
-git stash pop
+git stash pop --index stash@{<n>}
 ```
 
-On a conflict, resolve it like above and only then `git stash drop`; never drop a stash that did not apply cleanly. Check `git status --short` shows the same set of changed and untracked files as before.
+`--index` restores the staged state as well as the working tree, so a commit split the user had prepared survives. If it reports a conflict the entry is kept: resolve the conflict like above and only then `git stash drop stash@{<n>}`; never drop a stash that did not apply cleanly, and never pop an entry you did not create. Afterwards compare `git status --short` with what you saw in Step 1 (changed, staged and untracked files).
 
 ## Step 5: refresh the environment
 
