@@ -138,6 +138,13 @@ const declaredSkills: readonly DeclaredSkill[] = [
         usage: "Use it to rebase the current Orbit branch onto the latest master without losing uncommitted work, resolving conflicts carefully and refreshing dependencies before re-running the checks.",
         supportedAgents: ["codex", "claude-code"],
     },
+    {
+        id: "merge-pr",
+        name: "Merge PR",
+        description: "Merge a green GitHub pull request in an Orbit repository after verifying checks against the current head commit, mergeability and the repository's allowed merge methods, then confirm the result. Use for /merge-pr and only when the user explicitly asks to merge a pull request.",
+        usage: "Use it only when you want a pull request merged. It verifies checks against the head commit, mergeability and the allowed merge methods, merges once, and confirms the result.",
+        supportedAgents: ["codex", "claude-code"],
+    },
 ];
 
 export function getSkillDirectoryUrl(skillId: string): URL {
