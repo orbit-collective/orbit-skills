@@ -22,7 +22,8 @@ The user will name a feature, subsystem, or extensibility point (e.g. "document 
 5. **Guides are numbered, step-by-step, in the order a developer would actually perform them** (e.g. `01-add-a-new-integration.md`, `02-...`). Steps within a file are `## Step 1 — ...`, `## Step 2 — ...`, etc.
 6. **Every guide points at the actual test files to update or add** — not just production code. Never skip the tests section.
 7. **A category folder needs its own `README.md` index** listing its guides in the order they'd be needed, plus a short "architecture in one paragraph" section. Mirror the tone and structure of `documentation/en/integrations/README.md`.
-8. Update the top-level `documentation/en/README.md` and `documentation/pl/README.md` structure diagrams (the fenced tree under "## Structure") if you're adding a **new category folder** that isn't listed there yet. Don't touch them for a new file inside an existing category.
+8. Keep the top-level indexes current. `documentation/en/README.md` and `documentation/pl/README.md` each hold a fenced tree under "## Structure" that lists the category folders and, under each, its guide files; the English file has an `en/` tree plus a `pl/` list marked "Polish translation of every guide above", and the Polish file mirrors that the other way round. Add a **new category folder** to all four places, and add a **new file in an existing category** to its category's lines in the tree. The trees drift (some categories lack their newest files), so if you notice a missing entry for a guide you did not write, mention it in your report instead of silently widening the change.
+9. **Update what your change made stale.** If the feature turns a placeholder, a "not built yet" worked example or a "TODO" in an existing guide into reality, edit that guide (both languages) in the same change: add a short note that points at the new guide, or rewrite the section, so a developer is not sent down a path that no longer exists.
 
 ## Procedure
 
@@ -40,10 +41,24 @@ The user will name a feature, subsystem, or extensibility point (e.g. "document 
 
 6. **Update the top-level structure diagrams** in `documentation/en/README.md` and `documentation/pl/README.md` only if a new category folder was created.
 
-7. **Verify internal links resolve** — relative links between the new README and its guides, and from the top-level READMEs if touched.
+7. **Verify internal links resolve** — relative links between the new README and its guides, and from the top-level READMEs if touched. A quick check for the folders you changed (prints nothing when every relative link target exists):
+
+   ```bash
+   for f in documentation/en/<category>/*.md documentation/pl/<category>/*.md; do
+     grep -o '](\.[^)#]*' "$f" | sed 's/](//' | while read -r l; do
+       [ -e "$(dirname "$f")/$l" ] || echo "broken: $f -> $l"
+     done
+   done
+   ```
+
+   Also check that the English and Polish folders list the same file names (`diff <(ls documentation/en/<category>) <(ls documentation/pl/<category>)`).
 
 8. **Report a short summary** of what was written and where — don't dump the full file contents back into the conversation; the user can open the files.
 
+## Formatting
+
+The repository formats `resources/js` with oxfmt and checks it in CI, but not `documentation/`. Do not run `npx oxfmt documentation` or any formatter over a directory of guides: it rewrites dozens of unrelated files. Match the surrounding Markdown by hand (heading levels, `—` in step headings as the neighbouring guides use it, fenced code with a language tag, 80 to 100 column prose wrapping is not enforced).
+
 ## Committing
 
-If the user's project conventions call for committing documentation work as its own step (check recent commit history — this repo has been committing documentation additions as standalone `docs: ...` commits), stage exactly the new/changed `documentation/**` files (and `CLAUDE.md` only if you touched it) and commit with a Conventional Commit message in English, e.g. `docs: add guide for adding a new notification channel`. Don't bundle unrelated changes into that commit.
+If the user's project conventions call for committing documentation work as its own step (check recent commit history — this repo has been committing documentation additions as standalone `docs: ...` commits), stage exactly the new/changed `documentation/**` files (and `CLAUDE.md` only if you touched it) and commit with a Conventional Commit message in English and a scope, e.g. `docs(notifications): add guide for adding a new channel`, without any AI attribution line. Don't bundle unrelated changes into that commit. The `commit` skill has the full rules.
