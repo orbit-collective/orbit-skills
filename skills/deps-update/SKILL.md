@@ -12,7 +12,7 @@ Get dependency updates into Orbit safely. Dependabot (`.github/dependabot.yml`) 
 - Never merge, approve, close, or rebase a PR, and never push, unless the user explicitly asked for that action.
 - Do not update more than the request covers. "Handle the Vitest PR" does not mean updating everything else.
 - Do not edit lockfiles by hand. Change them only through `npm install` / `npm update` / `composer update <package>` and commit them together with their manifest.
-- Do not bypass failures by pinning to an old version, adding `overrides`, or `--force`, without explaining the trade-off and getting the user's agreement. CI installs with `npm ci --legacy-peer-deps`; keep that behavior, do not introduce new install flags.
+- Do not bypass failures by pinning to an old version, adding `overrides`, or `--force`, without explaining the trade-off and getting the user's agreement. CI installs with a plain `npm ci`, so a peer-dependency conflict that `npm install` tolerates fails there; do not hide one with `--legacy-peer-deps` or any other new install flag.
 - Preserve the user's uncommitted changes.
 
 ## Step 1: build the list
@@ -25,9 +25,9 @@ Group the updates:
 1. **Patch and minor of dev tooling** (types, linters, test tooling): low risk.
 2. **Patch and minor of runtime packages** (`@inertiajs/react`, `react`, `laravel/framework`, `lucide-react`…): medium risk.
 3. **Major versions**, anything pre-1.0 with a minor bump, and the core stack (React, Inertia, Laravel, Vite, Tailwind, TypeScript, Vitest, Pest, PHP or Node base images): high risk, handle one at a time.
-4. **Docker base images** (`Dockerfile`, `docker-compose.yml`): check that the PHP and Node versions still match CI (`ci.yml` uses Node 22 and the PHP version in its setup step). A mismatch makes local and CI results diverge.
+4. **Docker base images** (`Dockerfile`, `docker-compose.yml`): compare the PHP and Node versions with the ones CI uses (`node-version` in the `setup-node` steps and `php-version` in the `setup-php` step of `.github/workflows/ci.yml`). A mismatch makes local and CI results diverge: the suites you run in Docker no longer say anything about CI. If the update itself creates the mismatch, report it and recommend moving the workflow version in the same change (a workflow edit needs the user's go-ahead). If the mismatch was already there on `master`, say so and do not count it against the update.
 
-Related packages that must move together are one update, e.g. `@vitest/*` with `vitest`, `@types/react` with `react`, `@tailwindcss/*` with `tailwindcss`, `@inertiajs/react` with `inertiajs/inertia-laravel`.
+Related packages that must move together are one update, e.g. `@vitest/*` with `vitest`, `@types/react` with `react`, `@tailwindcss/*` with `tailwindcss`, `@inertiajs/react` with `inertiajs/inertia-laravel`, every `@storybook/*` package with `storybook`, and every `@tiptap/*` package with the others.
 
 ## Step 2: read what changed
 
@@ -36,9 +36,15 @@ For each update in groups 2 to 4, read the release notes or changelog between th
 - breaking changes, removed or renamed APIs, changed defaults;
 - new peer dependency ranges (watch for peer conflicts hidden by `--legacy-peer-deps`);
 - dropped Node or PHP versions;
-- config format changes (Oxlint/oxfmt config, Tailwind, Vite, Vitest coverage options, PHPUnit/Pest config).
+- config format changes (Oxlint/oxfmt config, Tailwind, Vite, Vitest coverage options, PHPUnit/Pest config);
+- for the tooling that judges the code (oxlint, oxfmt, knip, Storybook): new or changed rules and formatting output. A new oxfmt version can reformat files the update never touched, and a new oxlint or knip version can add findings, so run the check commands in Step 4 and report findings that are new in this version separately from regressions.
 
 Then search the codebase for the affected APIs (`rg`) to see whether Orbit uses them.
+
+Two Orbit-specific traps:
+
+- **`lucide-react`.** Icons are imported one by one through `resources/js/utils/iconRegistry.ts` and the full list of names lives in `resources/js/utils/lucideIconNames.ts`. After a version change that file must be regenerated from `Object.keys(icons)` (`lucideIconNames.test.ts` compares it with the installed package and fails otherwise), and an icon renamed upstream breaks any stored icon name (there is a migration precedent, `rename_lucide_alert_icons`). Check the release notes for renamed or removed icons and grep `iconRegistry.ts` and the migrations for them.
+- **Tests that read the installed package.** A failing test right after an update can also mean stale `node_modules` (see Step 3), not a real break.
 
 ## Step 3: apply and install fresh
 
@@ -56,17 +62,20 @@ For a Docker base image change, rebuild: `make setup` (no-cache build), or `make
 
 ## Step 4: run the full CI suite
 
-Run all five CI jobs, as in `.github/workflows/ci.yml`, in Docker:
+Run every job listed in the `needs:` of the `ci-status` job in `.github/workflows/ci.yml`, in Docker:
 
 | CI job | Command |
 | --- | --- |
 | Type check | `make type-check` |
-| Lint | `docker compose run --rm vite npx oxlint resources/js` |
+| Lint (oxlint, then oxfmt in check mode) | `docker compose run --rm vite sh -c "npx oxlint resources/js && npx oxfmt --check resources/js"` |
 | Component tests | `make test-js-coverage` |
 | Build | `docker compose run --rm vite npm run build` |
-| PHP tests | `make test-coverage` |
+| Storybook | `make test-stories` and `make storybook-build` |
+| PHP tests | `make test-coverage` (if it dies on memory after the tests passed, run `docker compose run --rm app php -d memory_limit=3G vendor/bin/pest --parallel --coverage --min=90`) |
 
-For UI libraries (Headless UI, lucide-react, Tailwind, Inertia), also start the app and check a few key screens and interactions (board, issue page, modals, dropdowns, settings) if browser tools are available. Say clearly if no visual check was possible.
+Also run `npm run knip` (or `make knip`) for a tooling or UI dependency update, and compare its findings with `master`: a package that is no longer imported shows up as an unused dependency.
+
+For UI libraries (lucide-react, Framer Motion, Tiptap, Tailwind, Inertia, Storybook), also start the app and check a few key screens and interactions (board, issue page, modals, dropdowns, settings) if browser tools are available. Say clearly if no visual check was possible.
 
 ## Step 5: fix or report
 
