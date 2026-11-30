@@ -124,6 +124,13 @@ const declaredSkills: readonly DeclaredSkill[] = [
         usage: "Use it to give new Orbit UI its English and Polish texts, fix a text that shows in the wrong language, or audit a scope for hardcoded strings.",
         supportedAgents: ["codex", "claude-code"],
     },
+    {
+        id: "add-migration",
+        name: "Add Migration",
+        description: "Add a safe database migration to the Orbit repository (schema change, data backfill, or a new permission granted to existing roles) that works with existing rows and SQLite, has a real down(), is tested, and never touches the user's real database. Use for /add-migration and whenever a change needs a new table, column, index or stored-data rewrite.",
+        usage: "Use it to add a schema, data or permission migration to Orbit that works with existing rows and SQLite, can be rolled back, and never touches the real database.",
+        supportedAgents: ["codex", "claude-code"],
+    },
 ];
 
 export function getSkillDirectoryUrl(skillId: string): URL {
