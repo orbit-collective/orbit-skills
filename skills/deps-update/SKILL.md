@@ -34,7 +34,7 @@ Related packages that must move together are one update, e.g. `@vitest/*` with `
 For each update in groups 2 to 4, read the release notes or changelog between the current and the new version (`gh release view` on the package's repo, the package's `CHANGELOG.md`, or the npm/Packagist page). Look for:
 
 - breaking changes, removed or renamed APIs, changed defaults;
-- new peer dependency ranges (watch for peer conflicts hidden by `--legacy-peer-deps`);
+- new peer dependency ranges (a conflict that a local `npm install` tolerates still fails CI's plain `npm ci`);
 - dropped Node or PHP versions;
 - config format changes (Oxlint/oxfmt config, Tailwind, Vite, Vitest coverage options, PHPUnit/Pest config);
 - for the tooling that judges the code (oxlint, oxfmt, knip, Storybook): new or changed rules and formatting output. A new oxfmt version can reformat files the update never touched, and a new oxlint or knip version can add findings, so run the check commands in Step 4 and report findings that are new in this version separately from regressions.
