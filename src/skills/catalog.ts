@@ -131,6 +131,13 @@ const declaredSkills: readonly DeclaredSkill[] = [
         usage: "Use it to add a schema, data or permission migration to Orbit that works with existing rows and SQLite, can be rolled back, and never touches the real database.",
         supportedAgents: ["codex", "claude-code"],
     },
+    {
+        id: "sync-branch",
+        name: "Sync Branch",
+        description: "Bring the current Orbit feature branch up to date with the latest master by rebasing it safely (stash and restore uncommitted work, resolve conflicts with care, refresh dependencies, re-run the checks) without pushing. Use for /sync-branch and whenever the user asks to rebase on master, update the branch, or get the latest master code.",
+        usage: "Use it to rebase the current Orbit branch onto the latest master without losing uncommitted work, resolving conflicts carefully and refreshing dependencies before re-running the checks.",
+        supportedAgents: ["codex", "claude-code"],
+    },
 ];
 
 export function getSkillDirectoryUrl(skillId: string): URL {
